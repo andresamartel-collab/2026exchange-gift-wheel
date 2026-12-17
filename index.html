@@ -61,7 +61,7 @@ footer{text-align:center;color:var(--mut);padding:14px 16px 24px;font-size:12px;
 #pin{font-size:16px;min-height:44px;border-radius:12px;border:2px solid var(--line);padding:0 12px;width:9em;background:var(--bg);color:var(--ink)}
 #pinMsg{color:#c9184a;font-weight:700}
 .people .dare{display:block;font-weight:600;font-size:12px;color:var(--mut);line-height:1.3}
-#wootd{margin:-8px 0 10px;color:var(--ink)}
+#wootd{margin:-8px 0 10px;color:var(--ink);white-space:pre-line;line-height:1.5}
 #dareTxt{margin:0 0 14px;font-weight:700;font-size:15px;color:var(--pop);min-height:0}
 #dareTxt:empty{display:none}
 </style>
@@ -201,7 +201,7 @@ function animate(who,c){
 
 function win(who,c){
   $('wwho').textContent=who+', your color is…';$('wsw').style.background=c[2];
-  $('wname').textContent=c[1]+' '+c[0];$('wootd').textContent='👗 OOTD sa party: wear something '+c[0].toLowerCase()+'!';showDare(who);
+  $('wname').textContent=c[1]+' '+c[0];$('wootd').textContent='🎁 Tanan mohatag nimo ug something '+c[0].toLowerCase()+'!\n👗 OOTD sa party: '+c[0].toLowerCase();showDare(who);
   $('modal').classList.add('on');$('ok').focus();
   chime();confetti(c[2]);render();
 }
@@ -242,7 +242,7 @@ function spinDare(){
   api('?dare='+encodeURIComponent(dareWho)).then(function(d){res=d}).catch(function(){res=null}).then(function(){setTimeout(function(){done=true},Math.max(0,1800-(Date.now()-t0)))});
 }
 $('dareBtn').onclick=spinDare;
-$('dare2').onclick=function(){if(!me||!got[me])return;const c=C[got[me]];$('wwho').textContent=me+', your color is…';$('wsw').style.background=c[2];$('wname').textContent=c[1]+' '+c[0];$('wootd').textContent='👗 OOTD sa party: wear something '+c[0].toLowerCase()+'!';showDare(me);$('modal').classList.add('on')};
+$('dare2').onclick=function(){if(!me||!got[me])return;const c=C[got[me]];$('wwho').textContent=me+', your color is…';$('wsw').style.background=c[2];$('wname').textContent=c[1]+' '+c[0];$('wootd').textContent='🎁 Tanan mohatag nimo ug something '+c[0].toLowerCase()+'!\n👗 OOTD sa party: '+c[0].toLowerCase();showDare(me);$('modal').classList.add('on')};
 let pending=null;
 function guard(a){if(spinning||busy)return;pending=a;$('pin').value='';$('pinMsg').textContent=a==='reset'?'This clears everyone’s color.':'This removes the most recent spin.';$('lock').hidden=false;$('pin').focus()}
 function pinOk(){const v=$('pin').value.trim();if(!v||!pending)return;$('pinOk').disabled=true;
