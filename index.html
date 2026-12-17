@@ -60,6 +60,10 @@ footer{text-align:center;color:var(--mut);padding:14px 16px 24px;font-size:12px;
 #lock label{font-weight:700}
 #pin{font-size:16px;min-height:44px;border-radius:12px;border:2px solid var(--line);padding:0 12px;width:9em;background:var(--bg);color:var(--ink)}
 #pinMsg{color:#c9184a;font-weight:700}
+.people .dare{display:block;font-weight:600;font-size:12px;color:var(--mut);line-height:1.3}
+#wootd{margin:-8px 0 10px;color:var(--ink)}
+#dareTxt{margin:0 0 14px;font-weight:700;font-size:15px;color:var(--pop);min-height:0}
+#dareTxt:empty{display:none}
 </style>
 </head>
 <body>
@@ -77,6 +81,7 @@ footer{text-align:center;color:var(--mut);padding:14px 16px 24px;font-size:12px;
       <button id="spin">SPIN</button>
     </div>
     <small id="msg" role="status"></small>
+    <div style="text-align:center;margin-top:10px"><button id="dare2" hidden>🎲 Spin your dare</button></div>
   </section>
   <aside class="panel">
     <h2>Results <small id="count"></small></h2>
@@ -95,7 +100,9 @@ footer{text-align:center;color:var(--mut);padding:14px 16px 24px;font-size:12px;
     <p id="wwho"></p>
     <div id="wsw"></div>
     <h2 id="wname"></h2>
-    <button class="pri" id="ok">Yay!</button>
+    <p id="wootd"></p>
+    <p id="dareTxt"></p>
+    <div class="row" style="justify-content:center"><button id="dareBtn">🎲 Spin a dare</button><button class="pri" id="ok">Yay!</button></div>
   </div>
 </div>
 <canvas id="fx"></canvas>
@@ -107,7 +114,7 @@ const COLORS=[["Red","❤️","#e3242b"],["Orange","🧡","#ff8c1a"],["Yellow","
 const C=Object.fromEntries(COLORS.map(function(c){return [c[0],c]}));
 const $=function(i){return document.getElementById(i)};
 const cv=$('wheel'),ctx=cv.getContext('2d');
-let got={},loaded=false,cur=null,rot=0,spinning=false,busy=false,audio=null;
+let got={},dares={},loaded=false,cur=null,rot=0,spinning=false,busy=false,audio=null;
 let me=null;try{me=localStorage.getItem('xgift-me')}catch(e){}
 try{localStorage.removeItem('xgift-own')}catch(e){}
 const esc=function(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
@@ -137,7 +144,7 @@ function render(){
   const done=ps.filter(function(p){return got[p]}).length;
   $('count').textContent=loaded?(done+' / '+ps.length+' picked'):'';
   $('list').innerHTML=ps.map(function(p){const g=got[p]&&C[got[p]];
-    return '<li data-p="'+esc(p)+'" class="'+(p===cur?'cur':'')+'"><span class="sw '+(g?'has':'')+'" style="'+(g?'background:'+g[2]:'')+'"></span><b>'+esc(p)+'</b><em>'+(g?g[1]+' '+g[0]:'—')+'</em></li>'}).join('');
+    return '<li data-p="'+esc(p)+'" class="'+(p===cur?'cur':'')+'"><span class="sw '+(g?'has':'')+'" style="'+(g?'background:'+g[2]:'')+'"></span><b>'+esc(p)+(dares[p]?'<span class="dare">🎲 '+esc(dares[p])+'</span>':'')+'</b><em>'+(g?g[1]+' '+g[0]:'—')+'</em></li>'}).join('');
   const open=ps.filter(function(p){return !got[p]});
   if(!spinning){
     $('who').innerHTML=!loaded?'<option>Loading…</option>':open.length?'<option value="">— Select your name —</option>'+open.map(function(p){return '<option'+(p===cur?' selected':'')+'>'+esc(p)+'</option>'}).join(''):'<option>Everyone has a color!</option>';
@@ -146,9 +153,10 @@ function render(){
   $('turnTxt').textContent=!loaded?'loading…':spent()?('this phone already spun for '+me+' — '+got[me].toLowerCase()+' ✨'):cur?(cur+', tap spin to get your color'):'pick your name, then hit spin · one spin per phone';
   $('spin').disabled=!(loaded&&!spinning&&!busy&&!spent()&&cur);
   $('spin').textContent=busy?'…':spent()?'done':'spin';
+  $('dare2').hidden=!(spent()&&!dares[me]&&!spinning);
 }
 
-function api(q){return fetch(API+(q||''),{cache:'no-store'}).then(function(r){return r.json()})}
+function api(q){return fetch(API+(q||''),{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){if(j&&j.dares)dares=j.dares;return j})}
 function refresh(){
   if(spinning||busy)return Promise.resolve();
   return api('').then(function(d){
@@ -193,7 +201,7 @@ function animate(who,c){
 
 function win(who,c){
   $('wwho').textContent=who+', your color is…';$('wsw').style.background=c[2];
-  $('wname').textContent=c[1]+' '+c[0];
+  $('wname').textContent=c[1]+' '+c[0];$('wootd').textContent='👗 OOTD sa party: wear something '+c[0].toLowerCase()+'!';showDare(who);
   $('modal').classList.add('on');$('ok').focus();
   chime();confetti(c[2]);render();
 }
@@ -218,6 +226,23 @@ $('modal').onclick=function(e){if(e.target.id==='modal')closeModal()};
 addEventListener('keydown',function(e){if(e.key==='Escape')closeModal()});
 $('who').onchange=function(e){cur=e.target.value||null;msg('');render()};
 $('list').onclick=function(e){const li=e.target.closest('li');if(!li||spinning||busy||spent())return;const p=li.dataset.p;if(!got[p]){cur=p;msg('');render()}};
+let dareWho=null,daring=false;
+const DARES=["Kanta ug 10 seconds sa imong favorite Christmas song 🎤","Sayaw ug 15 seconds sa atubangan sa tanan 💃","Selfie with your gift unya i-post sa GC 📸","Hug-a ang tanan before nimo ablihan imong gift 🤗","Sulti ug corny joke, kinahanglan mokatawa ang tanan 😂","I-share imong pinaka-embarrassing moment this 2026 🙈","I-describe imong gift sa 3 ka words before ablihan 🎁","Ikaw ang mo-toast para sa barkada 🥂","Model walk with your gift na murag sa runway 🕺","Tag-ana kinsa nagdala sa imong gift 🤔","Ilisi imong name sa GC ug 'Santa's Helper' for 1 day 🎅","I-compliment ang tanan sa barkada isa-isa 💖","Ikaw ang last mo-abli sa imong gift ⏳","Buhata imong best impression sa usa sa barkada 🎭"];
+function showDare(who){dareWho=who;const d=dares[who];$('dareTxt').textContent=d?('🎲 Dare: '+d):'';$('dareBtn').hidden=!!d;$('dareBtn').disabled=false}
+function spinDare(){
+  if(daring||!dareWho)return;daring=true;$('dareBtn').disabled=true;
+  let i=Math.floor(Math.random()*DARES.length),done=false,res=null;const t0=Date.now();
+  const iv=setInterval(function(){
+    if(done){clearInterval(iv);daring=false;
+      if(res&&res.dare){dares[dareWho]=res.dare;$('dareTxt').textContent='🎲 Dare: '+res.dare;$('dareBtn').hidden=true;chime();confetti('#ff4fa3')}
+      else{$('dareTxt').textContent='Something went wrong. Try again.';$('dareBtn').disabled=false}
+      render();return}
+    tick();$('dareTxt').textContent='🎲 '+DARES[i++%DARES.length];
+  },110);
+  api('?dare='+encodeURIComponent(dareWho)).then(function(d){res=d}).catch(function(){res=null}).then(function(){setTimeout(function(){done=true},Math.max(0,1800-(Date.now()-t0)))});
+}
+$('dareBtn').onclick=spinDare;
+$('dare2').onclick=function(){if(!me||!got[me])return;const c=C[got[me]];$('wwho').textContent=me+', your color is…';$('wsw').style.background=c[2];$('wname').textContent=c[1]+' '+c[0];$('wootd').textContent='👗 OOTD sa party: wear something '+c[0].toLowerCase()+'!';showDare(me);$('modal').classList.add('on')};
 let pending=null;
 function guard(a){if(spinning||busy)return;pending=a;$('pin').value='';$('pinMsg').textContent=a==='reset'?'This clears everyone’s color.':'This removes the most recent spin.';$('lock').hidden=false;$('pin').focus()}
 function pinOk(){const v=$('pin').value.trim();if(!v||!pending)return;$('pinOk').disabled=true;
