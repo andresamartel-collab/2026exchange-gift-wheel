@@ -86,7 +86,7 @@ footer{text-align:center;color:var(--mut);padding:14px 16px 24px;font-size:12px;
   <aside class="panel">
     <h2>Results <small id="count"></small></h2>
     <ul class="people" id="list"></ul>
-    <div class="row"><button id="undo">🔒 Undo last</button><button id="reset">🔒 Reset all</button></div>
+    <div class="row"><button id="undo">🔒 Undo last</button><button id="reset">🔒 Reset all</button><button id="dares">🔒 Open dares</button></div>
     <div id="lock" hidden>
       <label for="pin">Enter Pin</label>
       <div class="row"><input id="pin" type="password" inputmode="numeric" autocomplete="off"><button class="pri" id="pinOk">OK</button><button id="pinNo">Cancel</button></div>
@@ -114,7 +114,7 @@ const COLORS=[["Red","❤️","#e3242b"],["Orange","🧡","#ff8c1a"],["Yellow","
 const C=Object.fromEntries(COLORS.map(function(c){return [c[0],c]}));
 const $=function(i){return document.getElementById(i)};
 const cv=$('wheel'),ctx=cv.getContext('2d');
-let got={},dares={},loaded=false,cur=null,rot=0,spinning=false,busy=false,audio=null;
+let got={},dares={},daresOpen=false,loaded=false,cur=null,rot=0,spinning=false,busy=false,audio=null;
 let me=null;try{me=localStorage.getItem('xgift-me')}catch(e){}
 try{localStorage.removeItem('xgift-own')}catch(e){}
 const esc=function(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
@@ -153,10 +153,11 @@ function render(){
   $('turnTxt').textContent=!loaded?'loading…':spent()?('this phone already spun for '+me+' — '+got[me].toLowerCase()+' ✨'):cur?(cur+', tap spin to get your color'):'pick your name, then hit spin · one spin per phone';
   $('spin').disabled=!(loaded&&!spinning&&!busy&&!spent()&&cur);
   $('spin').textContent=busy?'…':spent()?'done':'spin';
-  $('dare2').hidden=!(spent()&&!dares[me]&&!spinning);
+  $('dare2').hidden=!(daresOpen&&spent()&&!dares[me]&&!spinning);
+  $('dares').textContent=daresOpen?'🔒 Close dares':'🔒 Open dares';
 }
 
-function api(q){return fetch(API+(q||''),{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){if(j&&j.dares)dares=j.dares;return j})}
+function api(q){return fetch(API+(q||''),{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){if(j&&j.dares)dares=j.dares;if(j&&typeof j.daresOpen==="boolean")daresOpen=j.daresOpen;return j})}
 function refresh(){
   if(spinning||busy)return Promise.resolve();
   return api('').then(function(d){
@@ -227,8 +228,8 @@ addEventListener('keydown',function(e){if(e.key==='Escape')closeModal()});
 $('who').onchange=function(e){cur=e.target.value||null;msg('');render()};
 $('list').onclick=function(e){const li=e.target.closest('li');if(!li||spinning||busy||spent())return;const p=li.dataset.p;if(!got[p]){cur=p;msg('');render()}};
 let dareWho=null,daring=false;
-const DARES=["Kanta ug 10 seconds sa imong favorite Christmas song 🎤","Sayaw ug 15 seconds sa atubangan sa tanan 💃","Selfie with your gift unya i-post sa GC 📸","Hug-a ang tanan before nimo ablihan imong gift 🤗","Sulti ug corny joke, kinahanglan mokatawa ang tanan 😂","I-share imong pinaka-embarrassing moment this 2026 🙈","I-describe imong gift sa 3 ka words before ablihan 🎁","Ikaw ang mo-toast para sa barkada 🥂","Model walk with your gift na murag sa runway 🕺","Tag-ana kinsa nagdala sa imong gift 🤔","Ilisi imong name sa GC ug 'Santa's Helper' for 1 day 🎅","I-compliment ang tanan sa barkada isa-isa 💖","Ikaw ang last mo-abli sa imong gift ⏳","Buhata imong best impression sa usa sa barkada 🎭"];
-function showDare(who){dareWho=who;const d=dares[who];$('dareTxt').textContent=d?('🎲 Dare: '+d):'';$('dareBtn').hidden=!!d;$('dareBtn').disabled=false}
+const DARES=["Kanta ug \"All I Want for Christmas\" sa imong pinakataas nga tingog 🎤","Sayaw ug TikTok dance nga pilion sa barkada 💃","Rap ug 3 ka linya bahin sa imong gift 🎧"];
+function showDare(who){dareWho=who;const d=dares[who];$('dareTxt').textContent=d?('🎲 Dare: '+d):daresOpen?'':'🎲 Dare spin opens at the party!';$('dareBtn').hidden=!!d||!daresOpen;$('dareBtn').disabled=false}
 function spinDare(){
   if(daring||!dareWho)return;daring=true;$('dareBtn').disabled=true;
   let i=Math.floor(Math.random()*DARES.length),done=false,res=null;const t0=Date.now();
@@ -244,13 +245,13 @@ function spinDare(){
 $('dareBtn').onclick=spinDare;
 $('dare2').onclick=function(){if(!me||!got[me])return;const c=C[got[me]];$('wwho').textContent=me+', your color is…';$('wsw').style.background=c[2];$('wname').textContent=c[1]+' '+c[0];$('wootd').textContent='🎁 Tanan mohatag nimo ug something '+c[0].toLowerCase()+'!\n👗 OOTD sa party: '+c[0].toLowerCase();showDare(me);$('modal').classList.add('on')};
 let pending=null;
-function guard(a){if(spinning||busy)return;pending=a;$('pin').value='';$('pinMsg').textContent=a==='reset'?'This clears everyone’s color.':'This removes the most recent spin.';$('lock').hidden=false;$('pin').focus()}
+function guard(a){if(spinning||busy)return;pending=a;$('pin').value='';$('pinMsg').textContent={reset:'This clears everyone’s color and dare.',undo:'This removes the most recent spin.',opendares:'This lets everyone spin their dare.',closedares:'This locks the dare spin again.'}[a]||'';$('lock').hidden=false;$('pin').focus()}
 function pinOk(){const v=$('pin').value.trim();if(!v||!pending)return;$('pinOk').disabled=true;
   api('?admin='+pending+'&pin='+encodeURIComponent(v)).then(function(d){$('pinOk').disabled=false;
     if(d.badpin){$('pinMsg').textContent='Wrong PIN ❌';$('pin').value='';return}
     $('lock').hidden=true;$('pin').value='';pending=null;got=d.got||{};cur=null;msg('');render()
   }).catch(function(){$('pinOk').disabled=false;$('pinMsg').textContent='No connection. Try again.'})}
-$('undo').onclick=function(){guard('undo')};$('reset').onclick=function(){guard('reset')};
+$('undo').onclick=function(){guard('undo')};$('dares').onclick=function(){guard(daresOpen?'closedares':'opendares')};$('reset').onclick=function(){guard('reset')};
 $('pinOk').onclick=pinOk;$('pin').onkeydown=function(e){if(e.key==='Enter')pinOk()};
 $('pinNo').onclick=function(){$('lock').hidden=true;$('pin').value='';pending=null};
 render();draw();document.fonts&&document.fonts.ready.then(draw);
