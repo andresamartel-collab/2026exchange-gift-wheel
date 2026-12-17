@@ -124,7 +124,7 @@ const dark=function(h){return h==='#ffd60a'};
 function msg(t){$('msg').textContent=t||''}
 
 let mode='color';
-const DLAB=['kanta 🎤','tiktok 💃','rap 🎧'],DCOL=['#ff4fa3','#7b3fe4','#1e6fe0'];
+const DLAB=['kanta 🎤','tiktok 💃','rap 🎧','hug 🤗','joke 😂','kaulaw 🙈','3 words 🎁','toast 🥂','model 🕺','english 🇬🇧','call 📞'],DCOL=['#ff4fa3','#7b3fe4','#1e6fe0','#14b8b8','#2bb24c','#ffd60a','#ff8c1a','#e3242b','#8b5a2b','#1a1a1a','#ff5fa2'];
 function wheelItems(){return mode==='dare'?DLAB.map(function(l,i){return [l,DCOL[i]]}):COLORS.map(function(c){return [c[0],c[2]]})}
 function spinTo(idx,N,done){
   const seg=2*Math.PI/N,target=-(idx+.5)*seg+(Math.random()-.5)*seg*.6;
@@ -241,7 +241,7 @@ addEventListener('keydown',function(e){if(e.key==='Escape')closeModal()});
 $('who').onchange=function(e){cur=e.target.value||null;msg('');render()};
 $('list').onclick=function(e){const li=e.target.closest('li');if(!li||spinning||busy||spent())return;const p=li.dataset.p;if(!got[p]){cur=p;msg('');render()}};
 let dareWho=null,daring=false;
-const DARES=["Kanta ug \"All I Want for Christmas\" sa imong pinakataas nga tingog 🎤","Sayaw ug TikTok dance nga pilion sa barkada 💃","Rap ug 3 ka linya bahin sa imong gift 🎧"];
+const DARES=["Kanta ug \"All I Want for Christmas\" sa imong pinakataas nga tingog 🎤","Sayaw ug TikTok dance nga pilion sa barkada 💃","Rap ug 3 ka linya bahin sa imong gift 🎧","Hug-a ang tanan before nimo ablihan imong gift 🤗","Sulti ug corny joke, kinahanglan mokatawa ang tanan 😂","I-share imong pinaka-embarrassing moment this 2026 🙈","I-describe imong gift sa 3 ka words before ablihan 🎁","Ikaw ang mo-toast para sa barkada 🥂","Model walk with your gift na murag sa runway 🕺","Mag-English ka lang hangtod sa sunod nga dare 🇬🇧","Tawgi imong mama/papa unya ingna \"I love you\" sa speaker 📞❤️"];
 function showDare(who){dareWho=who;const d=dares[who];$('dareTxt').textContent=d?('🎲 Dare: '+d):daresOpen?'':'🎲 Dare spin opens at the party!';$('dareBtn').hidden=!!d||!daresOpen;$('dareBtn').disabled=false}
 function spinDare(){
   if(daring||!dareWho)return;
