@@ -55,6 +55,11 @@ small{color:var(--mut);font-size:12px}
 @keyframes pop{from{transform:scale(.6) rotate(-6deg);opacity:0}}
 #fx{position:fixed;inset:0;pointer-events:none;z-index:11}
 footer{text-align:center;color:var(--mut);padding:14px 16px 24px;font-size:12px;font-weight:600}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+#lock{background:color-mix(in srgb,var(--pop) 14%,transparent);border:2px solid var(--line);border-radius:14px;padding:12px;margin-top:6px}
+#lock label{font-weight:700}
+#pin{font-size:16px;min-height:44px;border-radius:12px;border:2px solid var(--line);padding:0 12px;width:9em;background:var(--bg);color:var(--ink)}
+#pinMsg{color:#c9184a;font-weight:700}
 </style>
 </head>
 <body>
@@ -76,6 +81,12 @@ footer{text-align:center;color:var(--mut);padding:14px 16px 24px;font-size:12px;
   <aside class="panel">
     <h2>Results <small id="count"></small></h2>
     <ul class="people" id="list"></ul>
+    <div class="row"><button id="undo">🔒 Undo last</button><button id="reset">🔒 Reset all</button></div>
+    <div id="lock" hidden>
+      <label for="pin">Ann (organizer) only — enter PIN</label>
+      <div class="row"><input id="pin" type="password" inputmode="numeric" autocomplete="off"><button class="pri" id="pinOk">OK</button><button id="pinNo">Cancel</button></div>
+      <small id="pinMsg"></small>
+    </div>
   </aside>
 </main>
 <footer>merry christmas, besties ♡</footer>
@@ -98,7 +109,7 @@ const $=function(i){return document.getElementById(i)};
 const cv=$('wheel'),ctx=cv.getContext('2d');
 let got={},loaded=false,cur=null,rot=0,spinning=false,busy=false,audio=null;
 let me=null;try{me=localStorage.getItem('xgift-me')}catch(e){}
-try{const old=JSON.parse(localStorage.getItem('xgift-own'));if(!me&&old&&old.order&&old.order[0])me=old.order[0]}catch(e){}
+try{localStorage.removeItem('xgift-own')}catch(e){}
 const esc=function(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
 const people=function(){const extra=Object.keys(got).filter(function(p){return PEOPLE.indexOf(p)<0});return PEOPLE.concat(extra)};
 const spent=function(){return !!(me&&got[me])};
@@ -143,8 +154,7 @@ function refresh(){
   return api('').then(function(d){
     if(spinning||busy)return;
     got=d.got||{};loaded=true;
-    if(me&&!got[me]&&PEOPLE.indexOf(me)>=0){try{const old=JSON.parse(localStorage.getItem('xgift-own'));if(old&&old.got&&old.got[me]){return api('?spin='+encodeURIComponent(me)).then(function(x){got=x.got||got;render()})}}catch(e){}}
-    render();
+        render();
   }).catch(function(){if(!loaded)$('turnTxt').textContent='cannot connect — check your internet and reload'});
 }
 
@@ -208,6 +218,16 @@ $('modal').onclick=function(e){if(e.target.id==='modal')closeModal()};
 addEventListener('keydown',function(e){if(e.key==='Escape')closeModal()});
 $('who').onchange=function(e){cur=e.target.value||null;msg('');render()};
 $('list').onclick=function(e){const li=e.target.closest('li');if(!li||spinning||busy||spent())return;const p=li.dataset.p;if(!got[p]){cur=p;msg('');render()}};
+let pending=null;
+function guard(a){if(spinning||busy)return;pending=a;$('pin').value='';$('pinMsg').textContent=a==='reset'?'This clears everyone’s color.':'This removes the most recent spin.';$('lock').hidden=false;$('pin').focus()}
+function pinOk(){const v=$('pin').value.trim();if(!v||!pending)return;$('pinOk').disabled=true;
+  api('?admin='+pending+'&pin='+encodeURIComponent(v)).then(function(d){$('pinOk').disabled=false;
+    if(d.badpin){$('pinMsg').textContent='Wrong PIN ❌';$('pin').value='';return}
+    $('lock').hidden=true;$('pin').value='';pending=null;got=d.got||{};cur=null;msg('');render()
+  }).catch(function(){$('pinOk').disabled=false;$('pinMsg').textContent='No connection. Try again.'})}
+$('undo').onclick=function(){guard('undo')};$('reset').onclick=function(){guard('reset')};
+$('pinOk').onclick=pinOk;$('pin').onkeydown=function(e){if(e.key==='Enter')pinOk()};
+$('pinNo').onclick=function(){$('lock').hidden=true;$('pin').value='';pending=null};
 render();draw();document.fonts&&document.fonts.ready.then(draw);
 refresh();setInterval(refresh,4000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)refresh()});
