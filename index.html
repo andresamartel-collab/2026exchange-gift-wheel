@@ -123,11 +123,24 @@ const spent=function(){return !!(me&&got[me])};
 const dark=function(h){return h==='#ffd60a'};
 function msg(t){$('msg').textContent=t||''}
 
+let mode='color';
+const DLAB=['kanta 🎤','tiktok 💃','rap 🎧'],DCOL=['#ff4fa3','#7b3fe4','#1e6fe0'];
+function wheelItems(){return mode==='dare'?DLAB.map(function(l,i){return [l,DCOL[i]]}):COLORS.map(function(c){return [c[0],c[2]]})}
+function spinTo(idx,N,done){
+  const seg=2*Math.PI/N,target=-(idx+.5)*seg+(Math.random()-.5)*seg*.6;
+  const base=rot-(rot%(2*Math.PI));
+  const end=base+((target%(2*Math.PI))+2*Math.PI)%(2*Math.PI)+2*Math.PI*(5+Math.floor(Math.random()*3));
+  const start=rot,dur=matchMedia('(prefers-reduced-motion:reduce)').matches?300:4500,t0=performance.now();
+  let lastSeg=Math.floor(start/seg);
+  (function f(now){const p=Math.min(1,(now-t0)/dur),e=1-Math.pow(1-p,4);rot=start+(end-start)*e;
+    const cs=Math.floor(rot/seg);if(cs!==lastSeg){lastSeg=cs;tick()}draw();
+    if(p<1)requestAnimationFrame(f);else{rot=end%(2*Math.PI);done()}})(t0);
+}
 function draw(){
-  const N=COLORS.length,R=500,cx=500,seg=2*Math.PI/N;
+  const W=wheelItems(),N=W.length,R=500,cx=500,seg=2*Math.PI/N;
   ctx.clearRect(0,0,1000,1000);
   for(let i=0;i<N;i++){
-    const s=rot+i*seg-Math.PI/2,nm=COLORS[i][0],hx=COLORS[i][2];
+    const s=rot+i*seg-Math.PI/2,nm=W[i][0],hx=W[i][1];
     ctx.beginPath();ctx.moveTo(cx,cx);ctx.arc(cx,cx,R,s,s+seg);ctx.closePath();
     ctx.fillStyle=hx;ctx.fill();ctx.strokeStyle='#141018';ctx.lineWidth=6;ctx.stroke();
     ctx.save();ctx.translate(cx,cx);ctx.rotate(s+seg/2);ctx.textAlign='right';ctx.textBaseline='middle';
@@ -150,7 +163,7 @@ function render(){
     $('who').innerHTML=!loaded?'<option>Loading…</option>':open.length?'<option value="">— Select your name —</option>'+open.map(function(p){return '<option'+(p===cur?' selected':'')+'>'+esc(p)+'</option>'}).join(''):'<option>Everyone has a color!</option>';
   }
   $('who').disabled=!loaded||!open.length||spinning||busy||spent();
-  $('turnTxt').textContent=!loaded?'loading…':spent()?('this phone already spun for '+me+' — '+got[me].toLowerCase()+' ✨'):cur?(cur+', tap spin to get your color'):'pick your name, then hit spin · one spin per phone';
+  if(!daring)$('turnTxt').textContent=!loaded?'loading…':spent()?('this phone already spun for '+me+' — '+got[me].toLowerCase()+' ✨'):cur?(cur+', tap spin to get your color'):'pick your name, then hit spin · one spin per phone';
   $('spin').disabled=!(loaded&&!spinning&&!busy&&!spent()&&cur);
   $('spin').textContent=busy?'…':spent()?'done':'spin';
   $('dare2').hidden=!(daresOpen&&spent()&&!dares[me]&&!spinning);
@@ -206,7 +219,7 @@ function win(who,c){
   $('modal').classList.add('on');$('ok').focus();
   chime();confetti(c[2]);render();
 }
-function closeModal(){$('modal').classList.remove('on')}
+function closeModal(){$('modal').classList.remove('on');if(mode==='dare'&&!daring){mode='color';rot=0;draw();render()}}
 
 const fx=$('fx'),fc=fx.getContext('2d');let parts=[];
 function confetti(col){
@@ -231,19 +244,23 @@ let dareWho=null,daring=false;
 const DARES=["Kanta ug \"All I Want for Christmas\" sa imong pinakataas nga tingog 🎤","Sayaw ug TikTok dance nga pilion sa barkada 💃","Rap ug 3 ka linya bahin sa imong gift 🎧"];
 function showDare(who){dareWho=who;const d=dares[who];$('dareTxt').textContent=d?('🎲 Dare: '+d):daresOpen?'':'🎲 Dare spin opens at the party!';$('dareBtn').hidden=!!d||!daresOpen;$('dareBtn').disabled=false}
 function spinDare(){
-  if(daring||!dareWho)return;daring=true;$('dareBtn').disabled=true;
-  let i=Math.floor(Math.random()*DARES.length),done=false,res=null;const t0=Date.now();
-  const iv=setInterval(function(){
-    if(done){clearInterval(iv);daring=false;
-      if(res&&res.dare){dares[dareWho]=res.dare;$('dareTxt').textContent='🎲 Dare: '+res.dare;$('dareBtn').hidden=true;chime();confetti('#ff4fa3')}
-      else{$('dareTxt').textContent='Something went wrong. Try again.';$('dareBtn').disabled=false}
-      render();return}
-    tick();$('dareTxt').textContent='🎲 '+DARES[i++%DARES.length];
-  },110);
-  api('?dare='+encodeURIComponent(dareWho)).then(function(d){res=d}).catch(function(){res=null}).then(function(){setTimeout(function(){done=true},Math.max(0,1800-(Date.now()-t0)))});
+  if(daring||!dareWho)return;
+  daring=true;closeModal();mode='dare';rot=0;draw();$('dare2').disabled=true;msg('');tick();
+  $('turnTxt').textContent=dareWho+', spinning your dare… 🎲';
+  scrollTo({top:0,behavior:'smooth'});
+  api('?dare='+encodeURIComponent(dareWho)).then(function(d){
+    if(!d||!d.dare){daring=false;mode='color';rot=0;draw();$('dare2').disabled=false;msg(d&&d.err==='dares not open yet'?'Dares are not open yet.':'Something went wrong. Please try again.');render();return}
+    let idx=DARES.indexOf(d.dare);if(idx<0)idx=0;
+    spinTo(idx,DARES.length,function(){
+      daring=false;dares[dareWho]=d.dare;
+      $('wwho').textContent=dareWho+', your dare is…';$('wsw').style.background=DCOL[idx];
+      $('wname').textContent=DLAB[idx];$('wootd').textContent='';$('dareTxt').textContent='🎲 '+d.dare;$('dareBtn').hidden=true;
+      $('modal').classList.add('on');$('ok').focus();chime();confetti(DCOL[idx]);$('dare2').disabled=false;render();
+    });
+  }).catch(function(){daring=false;mode='color';rot=0;draw();$('dare2').disabled=false;msg('No connection. Please try again.');render()});
 }
 $('dareBtn').onclick=spinDare;
-$('dare2').onclick=function(){if(!me||!got[me])return;const c=C[got[me]];$('wwho').textContent=me+', your color is…';$('wsw').style.background=c[2];$('wname').textContent=c[1]+' '+c[0];$('wootd').textContent='🎁 Tanan mohatag nimo ug something '+c[0].toLowerCase()+'!\n👗 OOTD sa party: '+c[0].toLowerCase();showDare(me);$('modal').classList.add('on')};
+$('dare2').onclick=function(){if(!me||!got[me])return;dareWho=me;spinDare()};
 let pending=null;
 function guard(a){if(spinning||busy)return;pending=a;$('pin').value='';$('pinMsg').textContent={reset:'This clears everyone’s color and dare.',undo:'This removes the most recent spin.',opendares:'This lets everyone spin their dare.',closedares:'This locks the dare spin again.'}[a]||'';$('lock').hidden=false;$('pin').focus()}
 function pinOk(){const v=$('pin').value.trim();if(!v||!pending)return;$('pinOk').disabled=true;
