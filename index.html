@@ -215,7 +215,7 @@ function animate(who,c){
 
 function win(who,c){
   $('wwho').textContent=who+', your color is…';$('wsw').style.background=c[2];
-  $('wname').textContent=c[1]+' '+c[0];$('wootd').textContent='🎁 Tanan mohatag nimo ug something '+c[0].toLowerCase()+'!\n👗 OOTD sa party: '+c[0].toLowerCase();showDare(who);
+  $('wname').textContent=c[1]+' '+c[0];$('wootd').textContent='🎁 Mohatag ka sa tanan ug something '+c[0].toLowerCase()+'!\n👗 OOTD sa party: '+c[0].toLowerCase();showDare(who);
   $('modal').classList.add('on');$('ok').focus();
   chime();confetti(c[2]);render();
 }
